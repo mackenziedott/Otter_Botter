@@ -1,0 +1,69 @@
+"""Discord Gateway bot shell for Otter Bot."""
+
+from __future__ import annotations
+
+import logging
+
+import discord
+from discord import app_commands
+from discord.ext import commands
+
+from otter_bot.assets import LocalOtterAssetStore
+from otter_bot.config import Settings
+
+logger = logging.getLogger(__name__)
+
+ERROR_REPLY_TEXT = "Could not fetch an otter picture right now. Please try again."
+
+
+class OtterBot(commands.Bot):
+    """Discord bot managing Cog extensions and guild-scoped application commands."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        asset_store: LocalOtterAssetStore | None = None,
+    ) -> None:
+        intents = discord.Intents.default()
+        intents.message_content = False
+        super().__init__(
+            command_prefix=commands.when_mentioned,
+            intents=intents,
+            help_command=None,
+        )
+        self.settings = settings
+        self.asset_store = asset_store
+        self.tree.on_error = self.on_app_command_error
+
+    async def setup_hook(self) -> None:
+        """Load Cog extensions and bind commands to the target guild in memory."""
+        await self.load_extension("otter_bot.cogs.otter")
+        guild = discord.Object(id=self.settings.discord_guild_id)
+        self.tree.copy_global_to(guild=guild)
+
+    async def on_ready(self) -> None:
+        """Log connection readiness."""
+        asset_count = self.asset_store.count() if self.asset_store is not None else 0
+        logger.info(
+            "Connected as %s (guild_id=%s, bundled_otters=%d)",
+            self.user,
+            self.settings.discord_guild_id,
+            asset_count,
+        )
+
+    async def on_app_command_error(
+        self,
+        interaction: discord.Interaction,
+        error: app_commands.AppCommandError,
+    ) -> None:
+        """Log application command errors and send an ephemeral fallback reply."""
+        logger.exception(
+            "App command failed (interaction_id=%s, guild_id=%s)",
+            interaction.id,
+            interaction.guild_id,
+            exc_info=error,
+        )
+        if interaction.response.is_done():
+            await interaction.followup.send(ERROR_REPLY_TEXT, ephemeral=True)
+        else:
+            await interaction.response.send_message(ERROR_REPLY_TEXT, ephemeral=True)
