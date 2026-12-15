@@ -181,7 +181,7 @@ Slash-command syncing is decoupled from container restarts to avoid Discord comm
   * Container runs as a non-root user (`otter`) with zero published host ports; VM inbound firewall allows SSH (`22/tcp`, key-only) only.
 * **Performance & Resource Bounds:**
   * `/otter` defers immediately to stay within Discord's 3-second acknowledgment window before uploading `<= 500_000`-byte images.
-  * Total bundled image budget is capped at `<= 25_000_000` bytes (`<= 50` images) to keep git history and Docker builds bounded.
+  * Total bundled image budget is capped at `<= 25_000_000` bytes (`<= 100` images) to keep git history and Docker builds bounded.
   * Docker JSON log rotation (`max-size: 10m`, `max-file: 3`) prevents unbounded disk growth.
 * **Rollout & Rollback:**
   * Initial repository cutover uses an orphan `main` branch and requires explicit user confirmation before `git push --force-with-lease origin main`.
@@ -191,7 +191,7 @@ Slash-command syncing is decoupled from container restarts to avoid Discord comm
 
 * **Oracle Cloud Always Free Ampere A1 idle reclamation:** OCI reclaims Always Free Ampere A1 instances with sustained low CPU/memory/network utilization over a 7-day window. *Mitigation:* Upgrade the OCI account to Pay-As-You-Go while staying strictly within Always Free limits (exempting Always Free instances from idle reclamation), or migrate the identical Docker Compose stack to the GCP `e2-micro` backup.
 * **GCP `e2-micro` Always Free billing traps:** Selecting GCP's default Balanced Persistent Disk instead of Standard Persistent Disk, reserving a static IPv4 address, or exceeding 1 GB/month North America egress incurs charges. *Mitigation:* Provision **Standard** Persistent Disk (`<= 30 GB`), use an ephemeral external IP (outbound Gateway needs no static IP), and configure a \$1 Google Cloud billing alert.
-* **Unbounded binary growth in git:** Committing many or large otter images permanently expands git history and container layers. *Mitigation:* Enforce per-file (`<= 500_000` bytes) and total (`<= 25_000_000` bytes, `<= 50` files) limits in `LocalOtterAssetStore` and `tests/test_bundled_assets.py`.
+* **Unbounded binary growth in git:** Committing many or large otter images permanently expands git history and container layers. *Mitigation:* Enforce per-file (`<= 500_000` bytes) and total (`<= 25_000_000` bytes, `<= 100` files) limits in `LocalOtterAssetStore` and `tests/test_bundled_assets.py`.
 * **Discord Gateway disconnects, rate limits, and malformed assets:** Prolonged network hiccups or corrupt asset files could break `/otter`. *Mitigation:* Rely on `discord.py`'s built-in exponential-backoff reconnection, keep command sync out-of-band from restarts, and validate all bundled assets and `assets/manifest.json` at startup and in tests before deploying.
 
 ## Future Improvements
@@ -256,7 +256,7 @@ All files below form the repository created on an orphan `main` branch (erasing 
 * **Proposed Changes**:
   * `OtterAsset` frozen dataclass: `path: Path`, `filename: str`, `size_bytes: int`, `author: str | None = None`, `license: str | None = None`, `source_url: str | None = None`.
   * Concrete `LocalOtterAssetStore(assets_dir: Path, manifest_path: Path | None = None, rng: random.Random | None = None)`:
-    * At startup, validate `assets_dir` exists and is non-empty; reject symlinks, subdirectories, hidden dotfiles (`.` prefix), extensions outside `{".png", ".jpg", ".jpeg", ".webp", ".gif"}`, filenames outside `^[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp|gif)$`, 0-byte files, files `> 500_000` bytes, total directory size `> 25_000_000` bytes, and `> 50` files.
+    * At startup, validate `assets_dir` exists and is non-empty; reject symlinks, subdirectories, hidden dotfiles (`.` prefix), extensions outside `{".png", ".jpg", ".jpeg", ".webp", ".gif"}`, filenames outside `^[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp|gif)$`, 0-byte files, files `> 500_000` bytes, total directory size `> 25_000_000` bytes, and `> 100` files.
     * If `manifest_path` exists, parse JSON matching `dict[str, {"source_url": str, "author": str, "license": str}]` (raising `ValueError` on malformed JSON) and attach metadata to matching filenames; require non-empty `author` and `license` for any `CC-BY` / `CC-BY-SA` entry.
     * `count() -> int` and `pick_random() -> OtterAsset`: in-memory shuffle-bag; if `count == 1`, return the sole asset; when reshuffling with `count >= 2`, swap index 0 with index 1 if the first item equals the previous bag's last drawn asset.
 

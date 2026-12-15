@@ -10,7 +10,7 @@ ALLOWED_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
 SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|webp|gif)$", re.IGNORECASE)
 MAX_FILE_SIZE_BYTES = 500_000
 MAX_TOTAL_SIZE_BYTES = 25_000_000
-MAX_FILE_COUNT = 50
+MAX_FILE_COUNT = 100
 
 
 @dataclass(frozen=True, slots=True)
