@@ -1,7 +1,5 @@
 """Bundled otter image validation and non-repeating random selection."""
 
-from __future__ import annotations
-
 import json
 import random
 from dataclasses import dataclass

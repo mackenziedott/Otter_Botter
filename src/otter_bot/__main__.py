@@ -1,7 +1,5 @@
 """Module entrypoint for running Otter Bot."""
 
-from __future__ import annotations
-
 import discord
 
 from otter_bot.assets import LocalOtterAssetStore

@@ -1,7 +1,6 @@
 """Unit tests for LocalOtterAssetStore validation and selection."""
 
-from __future__ import annotations
-
+import itertools
 import json
 import random
 from pathlib import Path
@@ -167,5 +166,5 @@ def test_pick_random_never_repeats_back_to_back_across_reshuffles(
     draws = [store.pick_random().filename for _ in range(30)]
 
     assert set(draws) == {"a.png", "b.png", "c.png"}
-    for prev, curr in zip(draws, draws[1:], strict=False):
+    for prev, curr in itertools.pairwise(draws):
         assert prev != curr

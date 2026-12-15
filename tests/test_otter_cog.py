@@ -1,7 +1,5 @@
 """Unit tests for the /otter slash command Cog."""
 
-from __future__ import annotations
-
 import json
 import random
 from pathlib import Path

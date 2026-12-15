@@ -1,7 +1,5 @@
 """Discord Gateway bot shell for Otter Bot."""
 
-from __future__ import annotations
-
 import logging
 
 import discord

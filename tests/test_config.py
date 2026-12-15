@@ -1,7 +1,5 @@
 """Unit tests for environment configuration parsing."""
 
-from __future__ import annotations
-
 from pathlib import Path
 
 import pytest
@@ -38,18 +36,17 @@ def test_from_env_allows_optional_path_overrides() -> None:
 
 
 def test_from_env_aggregates_all_missing_variables() -> None:
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="DISCORD_BOT_TOKEN") as exc_info:
         Settings.from_env({})
 
     message = str(exc_info.value)
-    assert "DISCORD_BOT_TOKEN" in message
     assert "DISCORD_GUILD_ID" in message
 
 
 @pytest.mark.parametrize("bad_guild_id", ["abc", "0", "-5"])
 def test_from_env_rejects_invalid_guild_id_without_leaking_token(bad_guild_id: str) -> None:
     secret_token = "super-secret-bot-token-do-not-leak"
-    with pytest.raises(ValueError) as exc_info:
+    with pytest.raises(ValueError, match="DISCORD_GUILD_ID") as exc_info:
         Settings.from_env(
             {
                 "DISCORD_BOT_TOKEN": secret_token,
@@ -58,5 +55,4 @@ def test_from_env_rejects_invalid_guild_id_without_leaking_token(bad_guild_id: s
         )
 
     message = str(exc_info.value)
-    assert "DISCORD_GUILD_ID" in message
     assert secret_token not in message
