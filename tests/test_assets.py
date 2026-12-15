@@ -56,6 +56,39 @@ def test_rejects_unsupported_extension(tmp_path: Path, create_image) -> None:
         LocalOtterAssetStore(assets_dir)
 
 
+@pytest.mark.parametrize(
+    "bad_filename",
+    ["cute otter (1).jpg", "otter space.png", "ötteŕ.jpg"],
+)
+def test_rejects_unsafe_filename_characters(
+    tmp_path: Path, create_image, bad_filename: str
+) -> None:
+    assets_dir = tmp_path / "otters"
+    assets_dir.mkdir()
+    create_image(assets_dir, bad_filename)
+
+    with pytest.raises(ValueError, match="unsupported characters"):
+        LocalOtterAssetStore(assets_dir)
+
+
+def test_rejects_symlink(tmp_path: Path, create_image, monkeypatch: pytest.MonkeyPatch) -> None:
+    assets_dir = tmp_path / "otters"
+    assets_dir.mkdir()
+    create_image(assets_dir, "link_otter.png")
+
+    orig_is_symlink = Path.is_symlink
+
+    def fake_is_symlink(self: Path) -> bool:
+        if self.name == "link_otter.png":
+            return True
+        return orig_is_symlink(self)
+
+    monkeypatch.setattr(Path, "is_symlink", fake_is_symlink)
+
+    with pytest.raises(ValueError, match="Symlink"):
+        LocalOtterAssetStore(assets_dir)
+
+
 def test_rejects_zero_byte_file(tmp_path: Path, create_image) -> None:
     assets_dir = tmp_path / "otters"
     assets_dir.mkdir()

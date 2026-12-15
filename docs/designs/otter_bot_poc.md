@@ -233,11 +233,11 @@ All files below form the repository created on an orphan `main` branch (erasing 
 
 * **Type / Scope**: Python Package & Tooling Specification
 * **Proposed Changes**:
-  * Build backend: `hatchling` (`src/` layout for package `otter_bot`), `requires-python = ">=3.14"`.
-  * Single runtime dependency: `discord.py>=2.5`.
+  * Build backend: `uv_build` (`requires = ["uv_build>=0.13.0,<0.14.0"]` for `src/otter_bot`), `requires-python = ">=3.14"`.
+  * Single runtime dependency: `discord.py>=2.6`.
   * `dev` dependency group: `pytest`, `pytest-asyncio`, `pytest-cov`, `ruff`, `httpx`, `pillow`.
   * `[tool.pytest.ini_options]`: `asyncio_mode = "auto"`, `testpaths = ["tests"]`.
-  * `[tool.ruff]`: `target-version = "py314"`, `line-length = 100`, `[tool.ruff.lint] select = ["E", "F", "I", "UP", "B"]`.
+  * `[tool.ruff]`: `target-version = "py314"`, `line-length = 100`, `[tool.ruff.lint] select = ["E", "F", "I", "UP", "B", "ASYNC", "SIM", "PTH", "RUF", "PT"]`.
   * Generate `uv.lock` via `uv lock`.
 
 #### 6. `src/otter_bot/__init__.py` & `src/otter_bot/__main__.py` (Create)
@@ -256,7 +256,7 @@ All files below form the repository created on an orphan `main` branch (erasing 
 * **Proposed Changes**:
   * `OtterAsset` frozen dataclass: `path: Path`, `filename: str`, `size_bytes: int`, `author: str | None = None`, `license: str | None = None`, `source_url: str | None = None`.
   * Concrete `LocalOtterAssetStore(assets_dir: Path, manifest_path: Path | None = None, rng: random.Random | None = None)`:
-    * At startup, validate `assets_dir` exists and is non-empty; reject subdirectories, hidden dotfiles (`.` prefix), extensions outside `{".png", ".jpg", ".jpeg", ".webp", ".gif"}`, 0-byte files, files `> 500_000` bytes, total directory size `> 25_000_000` bytes, and `> 50` files.
+    * At startup, validate `assets_dir` exists and is non-empty; reject symlinks, subdirectories, hidden dotfiles (`.` prefix), extensions outside `{".png", ".jpg", ".jpeg", ".webp", ".gif"}`, filenames outside `^[A-Za-z0-9_-]+\.(png|jpg|jpeg|webp|gif)$`, 0-byte files, files `> 500_000` bytes, total directory size `> 25_000_000` bytes, and `> 50` files.
     * If `manifest_path` exists, parse JSON matching `dict[str, {"source_url": str, "author": str, "license": str}]` (raising `ValueError` on malformed JSON) and attach metadata to matching filenames; require non-empty `author` and `license` for any `CC-BY` / `CC-BY-SA` entry.
     * `count() -> int` and `pick_random() -> OtterAsset`: in-memory shuffle-bag; if `count == 1`, return the sole asset; when reshuffling with `count >= 2`, swap index 0 with index 1 if the first item equals the previous bag's last drawn asset.
 
@@ -297,7 +297,7 @@ All files below form the repository created on an orphan `main` branch (erasing 
 #### 12. `src/otter_bot/cli/__init__.py` & `src/otter_bot/cli/sync_commands.py` (Create)
 
 * **Type / Scope**: Out-of-Band Guild Slash-Command Sync CLI
-* **Proposed Changes**: Entrypoint (`python -m otter_bot.cli.sync_commands`) that loads `Settings.from_env()`, instantiates `OtterBot(settings, asset_store=None)`, runs `async with bot: await bot.login(settings.discord_bot_token); await bot.load_extension("otter_bot.cogs.otter"); guild = discord.Object(id=settings.discord_guild_id); bot.tree.copy_global_to(guild=guild); synced = await bot.tree.sync(guild=guild)`, logs synced command names, closes in `finally`, and exits with code `0` without opening a Gateway WebSocket.
+* **Proposed Changes**: Entrypoint (`python -m otter_bot.cli.sync_commands`) that loads `Settings.from_env()`, instantiates `OtterBot(settings, asset_store=None)`, runs `async with bot: await bot.login(settings.discord_bot_token); guild = discord.Object(id=settings.discord_guild_id); synced = await bot.tree.sync(guild=guild)` (relying on `bot.login()` automatically running `OtterBot.setup_hook()`, which loads `otter_bot.cogs.otter` and calls `copy_global_to(guild=guild)`, avoiding `ExtensionAlreadyLoaded`), logs synced command names, closes in `finally`, and exits with code `0` without opening a Gateway WebSocket.
 
 #### 13. `scripts/fetch_otters.py` (Create)
 
@@ -317,7 +317,7 @@ All files below form the repository created on an orphan `main` branch (erasing 
 
 * **Type / Scope**: CLI & Bundled-Asset Validation Tests
 * **Proposed Changes**:
-  * `test_sync_commands.py`: Mock `bot.login`, `load_extension`, `tree.copy_global_to`, `tree.sync`, and `bot.close` to verify REST-only sync without Gateway startup.
+  * `test_sync_commands.py`: Mock `bot.login`, `tree.sync`, and `bot.close` (and verify no redundant `load_extension` or `copy_global_to` calls outside `bot.login()` -> `setup_hook()`) to test REST-only sync without Gateway startup.
   * `test_fetch_otters.py`: Mock Wikimedia API responses to test license filtering, HTML artist stripping, filename sanitization, JPEG compression `<= 500_000` bytes, and `--prune-manifest` exit behavior.
   * `test_bundled_assets.py`: Load committed `assets/otters/` and `assets/manifest.json` through `LocalOtterAssetStore`, asserting at least 2 images, full manifest coverage for committed files, and zero orphaned manifest entries.
 
@@ -334,7 +334,7 @@ All files below form the repository created on an orphan `main` branch (erasing 
 * **Type / Scope**: Production Container Image
 * **Proposed Changes**:
   * `FROM python:3.14-slim`, `WORKDIR /app`.
-  * `COPY --from=ghcr.io/astral-sh/uv:0.6 /uv /bin/uv` (pinned minor tag).
+  * `COPY --from=ghcr.io/astral-sh/uv:0.13 /uv /bin/uv` (pinned minor tag).
   * `COPY pyproject.toml uv.lock ./` followed by `RUN uv sync --frozen --no-dev --no-install-project`.
   * Create non-root `otter` user, `COPY --chown=otter:otter src/ src/` and `COPY --chown=otter:otter assets/ assets/`, then `RUN uv sync --frozen --no-dev --no-editable`.
   * `ENV PATH="/app/.venv/bin:$PATH"`, `USER otter`, `CMD ["python", "-m", "otter_bot"]`.

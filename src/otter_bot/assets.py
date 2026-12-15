@@ -2,10 +2,12 @@
 
 import json
 import random
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
 ALLOWED_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".webp", ".gif"})
+SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9_-]+\.(?:png|jpg|jpeg|webp|gif)$", re.IGNORECASE)
 MAX_FILE_SIZE_BYTES = 500_000
 MAX_TOTAL_SIZE_BYTES = 25_000_000
 MAX_FILE_COUNT = 50
@@ -94,10 +96,17 @@ class LocalOtterAssetStore:
         for entry in entries:
             if entry.name.startswith("."):
                 raise ValueError(f"Hidden dotfile not allowed in assets directory: {entry.name}")
+            if entry.is_symlink():
+                raise ValueError(f"Symlink not allowed in assets directory: {entry.name}")
             if entry.is_dir():
                 raise ValueError(f"Subdirectory not allowed in assets directory: {entry.name}")
             if entry.suffix.lower() not in ALLOWED_EXTENSIONS:
                 raise ValueError(f"Unsupported image extension in assets directory: {entry.name}")
+            if not SAFE_FILENAME_RE.fullmatch(entry.name):
+                raise ValueError(
+                    f"Filename contains unsupported characters for Discord attachment URLs: "
+                    f"{entry.name}"
+                )
 
             size_bytes = entry.stat().st_size
             if size_bytes <= 0:

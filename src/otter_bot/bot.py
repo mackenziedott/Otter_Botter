@@ -61,7 +61,15 @@ class OtterBot(commands.Bot):
             interaction.guild_id,
             exc_info=error,
         )
-        if interaction.response.is_done():
-            await interaction.followup.send(ERROR_REPLY_TEXT, ephemeral=True)
-        else:
-            await interaction.response.send_message(ERROR_REPLY_TEXT, ephemeral=True)
+        try:
+            if interaction.response.is_done():
+                await interaction.followup.send(ERROR_REPLY_TEXT, ephemeral=True)
+            else:
+                await interaction.response.send_message(ERROR_REPLY_TEXT, ephemeral=True)
+        except discord.HTTPException:
+            logger.warning(
+                "Failed to send ephemeral error reply (interaction_id=%s, guild_id=%s)",
+                interaction.id,
+                interaction.guild_id,
+                exc_info=True,
+            )

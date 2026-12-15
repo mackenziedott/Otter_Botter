@@ -503,7 +503,7 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "discord-py", specifier = ">=2.5" }]
+requires-dist = [{ name = "discord-py", specifier = ">=2.6" }]
 
 [package.metadata.requires-dev]
 dev = [

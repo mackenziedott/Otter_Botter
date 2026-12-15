@@ -55,7 +55,7 @@ async def test_otter_command_defers_and_sends_embed_with_attribution(
     assert embed.footer.text == "Photo: Ada Lovelace (CC BY 4.0)"
     assert isinstance(file, discord.File)
     assert file.filename == "cute_otter.png"
-    file.close()
+    assert file.fp.closed is True
 
 
 async def test_otter_command_omits_footer_when_no_manifest_entry(
@@ -70,9 +70,29 @@ async def test_otter_command_omits_footer_when_no_manifest_entry(
 
     await cog.otter.callback(cog, mock_interaction)
 
-    embed = mock_interaction.followup.send.call_args.kwargs["embed"]
+    send_kwargs = mock_interaction.followup.send.call_args.kwargs
+    embed = send_kwargs["embed"]
+    file = send_kwargs["file"]
     assert embed.footer.text is None
-    mock_interaction.followup.send.call_args.kwargs["file"].close()
+    assert file.fp.closed is True
+
+
+async def test_otter_command_closes_file_even_on_send_failure(
+    sample_settings: Settings,
+    create_image,
+    mock_interaction: MagicMock,
+) -> None:
+    create_image(sample_settings.assets_dir, "failing_otter.png")
+    store = LocalOtterAssetStore(sample_settings.assets_dir, rng=random.Random(0))
+    bot = OtterBot(sample_settings, asset_store=store)
+    cog = OtterCog(bot)
+    mock_interaction.followup.send.side_effect = RuntimeError("upload failed")
+
+    with pytest.raises(RuntimeError, match="upload failed"):
+        await cog.otter.callback(cog, mock_interaction)
+
+    file = mock_interaction.followup.send.call_args.kwargs["file"]
+    assert file.fp.closed is True
 
 
 async def test_otter_command_raises_when_asset_store_missing(

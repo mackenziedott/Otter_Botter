@@ -40,14 +40,17 @@ class OtterCog(commands.Cog):
 
         asset = self.bot.asset_store.pick_random()
         file = discord.File(asset.path, filename=asset.filename)
-        embed = discord.Embed(title=EMBED_TITLE, color=EMBED_COLOR)
-        embed.set_image(url=f"attachment://{asset.filename}")
+        try:
+            embed = discord.Embed(title=EMBED_TITLE, color=EMBED_COLOR)
+            embed.set_image(url=file.uri)
 
-        footer_text = _format_attribution(asset.author, asset.license)
-        if footer_text is not None:
-            embed.set_footer(text=footer_text)
+            footer_text = _format_attribution(asset.author, asset.license)
+            if footer_text is not None:
+                embed.set_footer(text=footer_text)
 
-        await interaction.followup.send(embed=embed, file=file)
+            await interaction.followup.send(embed=embed, file=file)
+        finally:
+            file.close()
         logger.info(
             "Served /otter (interaction_id=%s, guild_id=%s, filename=%s, size_bytes=%d)",
             interaction.id,
