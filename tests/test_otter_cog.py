@@ -10,8 +10,9 @@ import pytest
 
 from otter_bot.assets import LocalOtterAssetStore
 from otter_bot.bot import OtterBot
-from otter_bot.cogs.otter import EMBED_COLOR, EMBED_TITLE, OtterCog, setup
+from otter_bot.cogs.otter import EMBED_COLOR, EMBED_TITLE, FACT_EMBED_TITLE, OtterCog, setup
 from otter_bot.config import Settings
+from otter_bot.facts import LocalOtterFactStore
 
 
 async def test_otter_command_defers_and_sends_embed_with_attribution(
@@ -104,6 +105,48 @@ async def test_otter_command_raises_when_asset_store_missing(
 
     with pytest.raises(RuntimeError, match="Asset store is not initialized"):
         await cog.otter.callback(cog, mock_interaction)
+
+
+async def test_otterfacts_command_sends_embed_with_species_footer(
+    sample_settings: Settings,
+    mock_interaction: MagicMock,
+) -> None:
+    sample_settings.facts_path.write_text(
+        json.dumps(
+            [
+                {
+                    "species": "Sea Otter",
+                    "scientific_name": "Enhydra lutris",
+                    "fact": "Sea otters have the densest fur of any mammal.",
+                }
+            ]
+        ),
+        encoding="utf-8",
+    )
+    fact_store = LocalOtterFactStore(sample_settings.facts_path, rng=random.Random(0))
+    bot = OtterBot(sample_settings, asset_store=None, fact_store=fact_store)
+    cog = OtterCog(bot)
+
+    await cog.otterfacts.callback(cog, mock_interaction)
+
+    mock_interaction.response.send_message.assert_awaited_once()
+    embed = mock_interaction.response.send_message.call_args.kwargs["embed"]
+    assert isinstance(embed, discord.Embed)
+    assert embed.title == f"{FACT_EMBED_TITLE} — Sea Otter"
+    assert embed.description == "Sea otters have the densest fur of any mammal."
+    assert embed.color.value == EMBED_COLOR
+    assert embed.footer.text == "Sea Otter (Enhydra lutris)"
+
+
+async def test_otterfacts_command_raises_when_fact_store_missing(
+    sample_settings: Settings,
+    mock_interaction: MagicMock,
+) -> None:
+    bot = OtterBot(sample_settings, asset_store=None, fact_store=None)
+    cog = OtterCog(bot)
+
+    with pytest.raises(RuntimeError, match="Fact store is not initialized"):
+        await cog.otterfacts.callback(cog, mock_interaction)
 
 
 async def test_setup_registers_otter_cog(sample_settings: Settings, tmp_path: Path) -> None:

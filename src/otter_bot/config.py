@@ -7,6 +7,7 @@ from pathlib import Path
 
 DEFAULT_ASSETS_DIR = Path("assets/otters")
 DEFAULT_MANIFEST_PATH = Path("assets/manifest.json")
+DEFAULT_FACTS_PATH = Path("assets/otter_facts.json")
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,6 +18,7 @@ class Settings:
     discord_guild_id: int
     assets_dir: Path = DEFAULT_ASSETS_DIR
     manifest_path: Path = DEFAULT_MANIFEST_PATH
+    facts_path: Path = DEFAULT_FACTS_PATH
 
     @classmethod
     def from_env(cls, environ: Mapping[str, str] | None = None) -> Settings:
@@ -55,10 +57,14 @@ class Settings:
         raw_manifest_path = env.get("MANIFEST_PATH", "").strip()
         manifest_path = Path(raw_manifest_path) if raw_manifest_path else DEFAULT_MANIFEST_PATH
 
+        raw_facts_path = env.get("FACTS_PATH", "").strip()
+        facts_path = Path(raw_facts_path) if raw_facts_path else DEFAULT_FACTS_PATH
+
         assert guild_id is not None
         return cls(
             discord_bot_token=raw_token,
             discord_guild_id=guild_id,
             assets_dir=assets_dir,
             manifest_path=manifest_path,
+            facts_path=facts_path,
         )

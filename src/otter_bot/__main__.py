@@ -5,6 +5,7 @@ import discord
 from otter_bot.assets import LocalOtterAssetStore
 from otter_bot.bot import OtterBot
 from otter_bot.config import Settings
+from otter_bot.facts import LocalOtterFactStore
 
 
 def main() -> None:
@@ -15,7 +16,8 @@ def main() -> None:
         settings.assets_dir,
         manifest_path=settings.manifest_path,
     )
-    bot = OtterBot(settings, asset_store=asset_store)
+    fact_store = LocalOtterFactStore(settings.facts_path)
+    bot = OtterBot(settings, asset_store=asset_store, fact_store=fact_store)
     bot.run(settings.discord_bot_token, log_handler=None)
 
 

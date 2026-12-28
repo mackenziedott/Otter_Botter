@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from otter_bot.config import DEFAULT_ASSETS_DIR, DEFAULT_MANIFEST_PATH, Settings
+from otter_bot.config import (
+    DEFAULT_ASSETS_DIR,
+    DEFAULT_FACTS_PATH,
+    DEFAULT_MANIFEST_PATH,
+    Settings,
+)
 
 
 def test_from_env_parses_defaults_and_strips_whitespace() -> None:
@@ -19,6 +24,7 @@ def test_from_env_parses_defaults_and_strips_whitespace() -> None:
     assert settings.discord_guild_id == 424242
     assert settings.assets_dir == DEFAULT_ASSETS_DIR
     assert settings.manifest_path == DEFAULT_MANIFEST_PATH
+    assert settings.facts_path == DEFAULT_FACTS_PATH
 
 
 def test_from_env_allows_optional_path_overrides() -> None:
@@ -28,11 +34,13 @@ def test_from_env_allows_optional_path_overrides() -> None:
             "DISCORD_GUILD_ID": "99",
             "ASSETS_DIR": "custom/otters",
             "MANIFEST_PATH": "custom/manifest.json",
+            "FACTS_PATH": "custom/facts.json",
         }
     )
 
     assert settings.assets_dir == Path("custom/otters")
     assert settings.manifest_path == Path("custom/manifest.json")
+    assert settings.facts_path == Path("custom/facts.json")
 
 
 def test_from_env_aggregates_all_missing_variables() -> None:

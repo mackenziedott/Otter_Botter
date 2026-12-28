@@ -1,13 +1,13 @@
 # Otter Bot
 
-Discord bot for a private friends' server, built with Python 3.14, `uv`, and `discord.py` (`>= 2.6`) over an outbound WebSocket Gateway (zero inbound HTTP ports). Currently implements `/otter` serving curated otter photos bundled inside the container image with attribution footers from `assets/manifest.json`.
+Discord bot for a private friends' server, built with Python 3.14, `uv`, and `discord.py` (`>= 2.6`) over an outbound WebSocket Gateway (zero inbound HTTP ports). Implements `/otter` (serving curated otter photos bundled inside the container image with attribution footers from `assets/manifest.json`) and `/otterfacts` (sharing 100 random facts covering all 13 living otter species from `assets/otter_facts.json`).
 
 ## Architecture Overview
 
 - **Bot & config (`src/otter_bot/`):** `config.py` validates `DISCORD_BOT_TOKEN` and `DISCORD_GUILD_ID` from OS environment variables; `bot.py` registers `OtterCog` and copies global commands into the target guild tree at startup without auto-syncing.
-- **Slash command (`src/otter_bot/cogs/otter.py`):** `/otter` defers immediately, picks an image without immediate back-to-back repeats via `LocalOtterAssetStore`, and posts it as an embed attachment with license attribution when present.
+- **Slash commands (`src/otter_bot/cogs/otter.py`):** `/otter` defers immediately, picks an image without immediate back-to-back repeats via `LocalOtterAssetStore`, and posts it as an embed attachment with license attribution when present; `/otterfacts` picks a non-repeating fact via `LocalOtterFactStore` and posts it as an embed with species metadata.
 - **Guild sync CLI (`src/otter_bot/cli/sync_commands.py`):** Explicit REST-only command registration decoupled from container restarts.
-- **Bundled assets (`assets/otters/`, `assets/manifest.json`):** Validated at startup and in tests (`<= 100` files, `<= 500_000` bytes each, `<= 25_000_000` bytes total, ASCII attachment-safe filenames).
+- **Bundled assets (`assets/otters/`, `assets/manifest.json`, `assets/otter_facts.json`):** Validated at startup and in tests (`<= 100` image files, `<= 500_000` bytes each, `<= 25_000_000` bytes total, ASCII attachment-safe filenames, and 100 unique otter facts covering all 13 living otter species).
 - **Dev asset fetcher (`scripts/fetch_otters.py`, `scripts/rejected_otters.json`):** Excluded from the Docker image via `.dockerignore`.
 
 ---

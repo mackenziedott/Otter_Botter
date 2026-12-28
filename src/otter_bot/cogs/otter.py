@@ -1,4 +1,4 @@
-"""Slash command extension for serving random bundled otter pictures."""
+"""Slash command extension for serving random bundled otter pictures and facts."""
 
 import logging
 from typing import TYPE_CHECKING
@@ -13,6 +13,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 EMBED_TITLE = "Random Otter"
+FACT_EMBED_TITLE = "Otter Fact"
 EMBED_COLOR = 0x5B8C5A
 
 
@@ -25,7 +26,7 @@ def _format_attribution(author: str | None, license_name: str | None) -> str | N
 
 
 class OtterCog(commands.Cog):
-    """Provides the /otter slash command."""
+    """Provides the /otter and /otterfacts slash commands."""
 
     def __init__(self, bot: OtterBot) -> None:
         self.bot = bot
@@ -57,6 +58,28 @@ class OtterCog(commands.Cog):
             interaction.guild_id,
             asset.filename,
             asset.size_bytes,
+        )
+
+    @app_commands.command(name="otterfacts", description="Share a random otter fact")
+    async def otterfacts(self, interaction: discord.Interaction) -> None:
+        """Reply with a random bundled otter fact covering all otter species."""
+        if self.bot.fact_store is None:
+            raise RuntimeError("Fact store is not initialized")
+
+        fact = self.bot.fact_store.pick_random()
+        embed = discord.Embed(
+            title=f"{FACT_EMBED_TITLE} — {fact.species}",
+            description=fact.fact,
+            color=EMBED_COLOR,
+        )
+        embed.set_footer(text=f"{fact.species} ({fact.scientific_name})")
+
+        await interaction.response.send_message(embed=embed)
+        logger.info(
+            "Served /otterfacts (interaction_id=%s, guild_id=%s, species=%s)",
+            interaction.id,
+            interaction.guild_id,
+            fact.species,
         )
 
 

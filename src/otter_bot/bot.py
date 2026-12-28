@@ -8,10 +8,11 @@ from discord.ext import commands
 
 from otter_bot.assets import LocalOtterAssetStore
 from otter_bot.config import Settings
+from otter_bot.facts import LocalOtterFactStore
 
 logger = logging.getLogger(__name__)
 
-ERROR_REPLY_TEXT = "Could not fetch an otter picture right now. Please try again."
+ERROR_REPLY_TEXT = "Could not complete that otter command right now. Please try again."
 
 
 class OtterBot(commands.Bot):
@@ -21,6 +22,7 @@ class OtterBot(commands.Bot):
         self,
         settings: Settings,
         asset_store: LocalOtterAssetStore | None = None,
+        fact_store: LocalOtterFactStore | None = None,
     ) -> None:
         intents = discord.Intents.default()
         intents.message_content = False
@@ -31,6 +33,7 @@ class OtterBot(commands.Bot):
         )
         self.settings = settings
         self.asset_store = asset_store
+        self.fact_store = fact_store
         self.tree.on_error = self.on_app_command_error
 
     async def setup_hook(self) -> None:
@@ -42,11 +45,13 @@ class OtterBot(commands.Bot):
     async def on_ready(self) -> None:
         """Log connection readiness."""
         asset_count = self.asset_store.count() if self.asset_store is not None else 0
+        fact_count = self.fact_store.count() if self.fact_store is not None else 0
         logger.info(
-            "Connected as %s (guild_id=%s, bundled_otters=%d)",
+            "Connected as %s (guild_id=%s, bundled_otters=%d, bundled_facts=%d)",
             self.user,
             self.settings.discord_guild_id,
             asset_count,
+            fact_count,
         )
 
     async def on_app_command_error(

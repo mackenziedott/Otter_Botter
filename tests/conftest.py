@@ -26,6 +26,7 @@ def sample_settings(tmp_path: Path) -> Settings:
         discord_guild_id=123456789012345678,
         assets_dir=assets_dir,
         manifest_path=tmp_path / "manifest.json",
+        facts_path=tmp_path / "otter_facts.json",
     )
 
 
