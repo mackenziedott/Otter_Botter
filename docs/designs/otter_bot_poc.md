@@ -1,31 +1,33 @@
 # Otter Bot — Random Otter Picture Proof of Concept
 
 * **Author:** Mackenzie Ott
-* **Status:** Proposed
-* **Date:** 2026-12-14
+* **Status:** Updated (Beelink Self-Hosting)
+* **Date:** 2026-12-14 (Updated 2026-12-28)
+
+> **Decision Update (2026-12-28):** Hosting was moved from free-tier cloud VMs (Oracle Cloud Always Free / GCP `e2-micro` Always Free) to a newly available self-hosted **Beelink Linux home server** running Docker and Docker Compose. Because the container stack and outbound-only Gateway architecture are host-agnostic, no application or Docker code changes are required—self-hosting on the Beelink eliminates cloud free-tier constraints (idle reclamation, 1 GB RAM swap workarounds, and billing/egress traps) while keeping deployment simple over SSH.
 
 --------------------------------------------------------------------------------
 
 ## Overview
 
-Otter Bot is a Discord bot built for a single private friends' server. The long-term objective is to host turn-based board games inside Discord, starting with Hive (a two-player hex-tile board game). Before building game rules, turn state, or board rendering, this proof of concept establishes the local-to-cloud build, test, and deployment pipeline using one slash command: `/otter`, which posts a random otter picture bundled inside the bot's container image.
+Otter Bot is a Discord bot built for a single private friends' server. The long-term objective is to host turn-based board games inside Discord, starting with Hive (a two-player hex-tile board game). Before building game rules, turn state, or board rendering, this proof of concept establishes the local-to-server build, test, and deployment pipeline using one slash command: `/otter`, which posts a random otter picture bundled inside the bot's container image.
 
 ## The Problem
 
-The repository currently has an unpulled 2022 `discord.py` prototype (`main.py` on `origin/main`, absent from the local working tree) and an untracked local `.env.py` file, with no containerization, automated tests, or cloud deployment path. Building directly on that prototype creates two problems:
+The repository currently has an unpulled 2022 `discord.py` prototype (`main.py` on `origin/main`, absent from the local working tree) and an untracked local `.env.py` file, with no containerization, automated tests, or deployment path. Building directly on that prototype creates two problems:
 
 1. **Outdated command mechanics and untracked secret storage:** The 2022 script relies on `$hello` text-prefix parsing (requiring Discord's privileged Message Content intent) rather than native slash commands and interactive UI components needed for future board games, and stores secrets in an untracked `.env.py` module.
-2. **Unvalidated delivery pipeline:** Starting directly on Hive mixes game rules, persistent state, and board rendering with basic Discord integration, container packaging, and cloud VM deployment issues.
+2. **Unvalidated delivery pipeline:** Starting directly on Hive mixes game rules, persistent state, and board rendering with basic Discord integration, container packaging, and server deployment issues.
 
-This design wipes the 2022 repository history and establishes a containerized Python 3.14 bot using `discord.py` (`>= 2.5`) over an outbound WebSocket Gateway, running on an always-on **Oracle Cloud Always Free VM** (with **Google Cloud Compute Engine `e2-micro` Always Free** as a portable backup using the same Docker Compose stack). Bundling curated otter images inside the container removes external storage dependencies for this phase, and using an outbound Gateway connection eliminates public inbound HTTP ports, TLS certificates, and domain/DNS setup.
+This design wipes the 2022 repository history and establishes a containerized Python 3.14 bot using `discord.py` (`>= 2.5`) over an outbound WebSocket Gateway, running on a self-hosted **Beelink Linux home server** with Docker Compose (superseding the original free-tier cloud VM plan now that dedicated local hardware is available). Bundling curated otter images inside the container removes external storage dependencies for this phase, and using an outbound Gateway connection eliminates public inbound HTTP ports, router port forwarding, TLS certificates, and domain/DNS setup.
 
 ## Goals
 
 * Deliver a `/otter` slash command in the target friends' Discord server using `discord.py` application commands (without the privileged Message Content intent) that returns a random bundled otter picture within Discord's 3-second interaction acknowledgment window.
-* Run the same Docker container locally and on an always-on Oracle Cloud Always Free VM (with GCP `e2-micro` Always Free as a backup) at \$0/month using Docker Compose, with zero public inbound HTTP ports.
+* Run the same Docker container locally and on an always-on self-hosted Beelink Linux server using Docker Compose, with zero public inbound HTTP ports or router port forwarding.
 * Establish a repeatable local development and verification loop using OS environment variables, unit and asset-validation tests, and direct outbound execution against a Dev Discord Bot without HTTPS tunneling.
 * Provide an explicit, idempotent guild-scoped slash-command sync script so `/otter` updates register on the friends' server without calling sync unconditionally on every container restart.
-* Replace the 2022 repository history with a modular structure separating Gateway wiring, `discord.py` Cog extensions, and asset storage so future Hive board games (and local SQLite persistence on the VM) can be added without modifying core bot wiring.
+* Replace the 2022 repository history with a modular structure separating Gateway wiring, `discord.py` Cog extensions, and asset storage so future Hive board games (and local SQLite persistence on the server) can be added without modifying core bot wiring.
 
 ## Non-Goals
 
@@ -43,7 +45,7 @@ None.
 
 ### CUJ 1: Friend Invokes `/otter` in the Discord Server
 
-* **Given:** Otter Bot is running on the always-on cloud VM connected to the Discord Gateway, `/otter` is synced to the friends' Discord server, and the container bundles validated otter images.
+* **Given:** Otter Bot is running on the always-on Beelink server connected to the Discord Gateway, `/otter` is synced to the friends' Discord server, and the container bundles validated otter images.
 * **When:** A friend runs `/otter` in any channel where the bot has permission to send messages, embed links, and attach files.
 * **Then:** The bot acknowledges the interaction via defer, selects a bundled otter image (avoiding immediate back-to-back repeats whenever at least two images exist), and posts a follow-up embed with the attached image and attribution footer (when present) in chat.
 
@@ -56,7 +58,7 @@ None.
 ### CUJ 3: Developer Seeds New Otter Images and Redeploys
 
 * **Given:** The developer wants to seed or expand the bundled otter image collection in the repository.
-* **When:** The developer runs the dev-only Wikimedia Commons fetch script, visually reviews and deletes any unwanted images from `assets/otters/`, prunes `assets/manifest.json`, runs validation tests, commits/pushes, and deploys to the VM via manual SSH + Docker Compose commands.
+* **When:** The developer runs the dev-only Wikimedia Commons fetch script, visually reviews and deletes any unwanted images from `assets/otters/`, prunes `assets/manifest.json`, runs validation tests, commits/pushes, and deploys to the Beelink server via manual SSH + Docker Compose commands.
 * **Then:** The updated container reconnects to Discord, old dangling Docker images are pruned, and subsequent `/otter` commands in the friends' server can serve the newly added otter images.
 
 ## Technical Plan (Architecture)
@@ -93,7 +95,7 @@ Image sourcing and resizing run strictly as a developer-time script (`scripts/fe
 
 ### Out-of-Band Guild Slash-Command Sync
 
-Slash-command syncing is decoupled from container restarts to avoid Discord command-sync rate limits. A standalone CLI module (`src/otter_bot/cli/sync_commands.py`) performs a REST-only login (without opening a Gateway WebSocket or loading image assets), registers extensions, copies commands to `DISCORD_GUILD_ID`, syncs to that guild, and closes. On the VM, it runs inside the container via `docker compose run --rm`.
+Slash-command syncing is decoupled from container restarts to avoid Discord command-sync rate limits. A standalone CLI module (`src/otter_bot/cli/sync_commands.py`) performs a REST-only login (without opening a Gateway WebSocket or loading image assets), registers extensions, copies commands to `DISCORD_GUILD_ID`, syncs to that guild, and closes. On the Beelink server, it runs inside the container via `docker compose run --rm`.
 
 ### Data Flow Diagram
 
@@ -104,9 +106,9 @@ Slash-command syncing is decoupled from container restarts to avoid Discord comm
        command                                |     SSH/CLI  |     guild sync
           v                                   v              v
   +---------------+   Outbound WebSocket   +--------------------------+
-  |  Discord API  | <====================> |  Always-On Free VM       |
-  |  & Gateway    |   (TLS, zero inbound   |  Primary: Oracle Cloud   |
-  +---------------+    ports on VM)        |  Backup:  GCP e2-micro   |
+  |  Discord API  | <====================> |  Beelink Home Server     |
+  |  & Gateway    |   (TLS, zero inbound   |  Linux + Docker Compose  |
+  +---------------+    ports/forwarding)   |                          |
           ^                                |  +--------------------+  |
           |                                |  | Docker Container   |  |
           |  defer() -> followup           |  | python:3.14-slim   |  |
@@ -121,16 +123,13 @@ Slash-command syncing is decoupled from container restarts to avoid Discord comm
                                            +--------------------------+
 ```
 
-### Hosting Strategy (Primary & Backup) & Local Parity
+### Hosting Strategy & Local Parity
 
-* **Primary host — Oracle Cloud Always Free VM:**
-  * Ubuntu Linux VM (Ampere A1 ARM preferred; AMD `VM.Standard.E2.1.Micro` fallback if ARM capacity is unavailable) at \$0/month.
-  * Inbound firewall allows only `22/tcp` (SSH key-only); no public HTTP ports or static DNS configuration are needed.
-  * Runs Docker Compose (`restart: unless-stopped`, JSON log rotation `max-size: 10m`, `max-file: 3`) with manual SSH deploys (`git pull` -> `docker compose up -d --build` -> `docker image prune -f`).
-  * If using the 1 GB RAM AMD `VM.Standard.E2.1.Micro` fallback, configure a 1–2 GB swap file before running on-host Docker builds.
-* **Backup host — Google Cloud Compute Engine `e2-micro` Always Free:**
-  * Same `Dockerfile` and `docker-compose.yml` on an `e2-micro` VM (`us-central1`, `us-west1`, or `us-east1`, 30 GB **Standard** Persistent Disk, \$0/month compute).
-  * Uses an ephemeral external IP (no static IPv4 fee or DNS workarounds because the bot connects outbound only) plus a 1–2 GB swap file for the 1 GB RAM ceiling.
+* **Primary host — Self-Hosted Beelink Linux Server:**
+  * Dedicated Linux mini-PC (Ubuntu/Debian) running Docker Engine and Docker Compose (`restart: unless-stopped`, JSON log rotation `max-size: 10m`, `max-file: 3`), replacing the earlier free-tier cloud VM plan now that local server hardware is available.
+  * Zero inbound ports or router port forwarding required because the bot connects outbound to Discord over WebSockets; SSH stays restricted to the LAN (or private VPN such as Tailscale/WireGuard) with key-only auth.
+  * `docker` systemd service enabled on boot (`sudo systemctl enable --now docker`) paired with Beelink BIOS AC power-loss auto-boot so the bot recovers automatically after reboots or power interruptions.
+  * Manual SSH deploys (`git pull --ff-only` -> `docker compose up -d --build` -> `docker image prune -f`). Because the deployment is standard Docker Compose, the stack remains portable to any Linux host or cloud VM if ever needed.
 * **Local verification & live testing:**
   * `pytest` validates config parsing, asset rules, non-repeating selection, guild-command binding, error handling, command sync, and the fetch script offline.
   * Live end-to-end testing runs the container locally via `docker compose up --build` against a separate **Dev Discord Bot** token in `.env`, without affecting the live friends' server.
@@ -139,15 +138,15 @@ Slash-command syncing is decoupled from container restarts to avoid Discord comm
 
 ### Alternative A: Scale-to-Zero Serverless Hosting (Google Cloud Run Always Free / Render Free)
 
-* **Pros:** Managed HTTPS ingress and container deployment with no VM OS patching; Cloud Run Always Free covers low-volume HTTP traffic at \$0/month.
+* **Pros:** Managed HTTPS ingress and container deployment with no host OS patching; Cloud Run Always Free covers low-volume HTTP traffic at \$0/month.
 * **Cons:** Render Free has 30–60s cold starts that violate Discord's 3-second HTTP Interaction deadline. Cloud Run requires a billing account, enforces a 0.5 GB Artifact Registry free storage cap, throttles CPU after HTTP responses (breaking Discord Type 5 `DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE` background uploads), and is unsuited for an always-on WebSocket Gateway or persistent local-disk SQLite storage for future Hive games.
-* **Reason for Rejection:** An always-on free VM (Oracle Cloud Always Free with GCP `e2-micro` backup) removes cold-start timeouts, provides hands-on container maintenance experience, and supports local disk persistence for Hive later.
+* **Reason for Rejection:** Self-hosting on the always-on Beelink server removes cold-start timeouts, avoids cloud account/billing overhead, and supports local disk persistence for Hive later.
 
-### Alternative B: Inbound Discord HTTP Interactions with Litestar + Caddy on the VM
+### Alternative B: Inbound Discord HTTP Interactions with Litestar + Caddy
 
 * **Pros:** Builds hands-on experience with Litestar, Ed25519 webhook verification, and Caddy reverse-proxy TLS; remains portable to serverless platforms later.
-* **Cons:** Requires managing DNS/DuckDNS, opening public ports `80`/`443`, maintaining TLS certificates, hand-rolling `multipart/form-data` payloads and future Hive message components, and using an HTTPS tunnel for live local Discord testing.
-* **Reason for Rejection:** On an always-on VM, `discord.py` over an outbound WebSocket Gateway removes all inbound port, DNS, TLS, signature, and tunneling overhead while providing built-in `discord.ui.View` components for Hive.
+* **Cons:** Requires managing DNS/DuckDNS, opening public ports `80`/`443` (and router port forwarding on a home server), maintaining TLS certificates, hand-rolling `multipart/form-data` payloads and future Hive message components, and using an HTTPS tunnel for live local Discord testing.
+* **Reason for Rejection:** On an always-on Beelink server, `discord.py` over an outbound WebSocket Gateway removes all inbound port, router forwarding, DNS, TLS, signature, and tunneling overhead while providing built-in `discord.ui.View` components for Hive.
 
 ### Alternative C: External Cloud Storage ("Mini Storage" Bucket or Database) for Otter Pictures
 
@@ -169,34 +168,40 @@ Slash-command syncing is decoupled from container restarts to avoid Discord comm
 
 ### Alternative F: Automated GitHub Actions CI/CD Deployment on Push
 
-* **Pros:** Automatically deploys changes to the VM on every push to `main`.
-* **Cons:** Adds SSH deploy-key/OIDC secret management and workflow maintenance before the base container and VM setup are validated manually.
+* **Pros:** Automatically deploys changes to the server on every push to `main`.
+* **Cons:** Adds SSH/VPN deploy-key or self-hosted runner setup and workflow maintenance before the base container and server setup are validated manually.
 * **Reason for Rejection:** Manual CLI deployment over SSH (`git pull` + `docker compose up -d --build`) is sufficient for this proof of concept and can be automated later.
+
+### Alternative G: Free-Tier Cloud VMs (Oracle Cloud Always Free / GCP `e2-micro` Always Free)
+
+* **Pros:** Public datacenter power and network uptime at \$0/month without owning local hardware.
+* **Cons:** Oracle Cloud Always Free Ampere A1 instances face 7-day idle reclamation unless upgraded to Pay-As-You-Go; fallback AMD `VM.Standard.E2.1.Micro` and GCP `e2-micro` instances are constrained to 1 GB RAM (requiring swap files for Docker builds); GCP carries easy billing traps (Balanced vs. Standard Persistent Disk, static IPv4 fees, 1 GB/month egress cap); and both require managing external cloud accounts and firewall rules.
+* **Reason for Rejection (Supersedes Initial Plan):** Originally selected before local server hardware was available. Now that a dedicated Beelink Linux server is on hand, self-hosting the identical Docker Compose stack eliminates free-tier cloud quirks, RAM limits, and billing-trap maintenance while keeping full local control.
 
 ## Non-Functional Requirements
 
 * **Security & Privacy:**
-  * `.env`, `.env.*` (with `!.env.example` exception), and `.env.py` are excluded from git and Docker build contexts. Secrets (`DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`) are injected exclusively via OS environment variables (`.env` on the VM with `chmod 600`).
+  * `.env`, `.env.*` (with `!.env.example` exception), and `.env.py` are excluded from git and Docker build contexts. Secrets (`DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`) are injected exclusively via OS environment variables (`.env` on the Beelink server with `chmod 600`).
   * Privileged Discord intents stay disabled (`message_content = False`), and **Public Bot** is disabled in the Discord Developer Portal to prevent unauthorized server invites.
-  * Container runs as a non-root user (`otter`) with zero published host ports; VM inbound firewall allows SSH (`22/tcp`, key-only) only.
+  * Container runs as a non-root user (`otter`) with zero published host ports, `read_only: true` (with a bounded `noexec,nosuid` `/tmp` tmpfs), `cap_drop: [ALL]`, and `security_opt: [no-new-privileges:true]`; no router port forwarding is configured, and SSH stays LAN/VPN-only with key-based auth behind a host firewall (`ufw`).
 * **Performance & Resource Bounds:**
   * `/otter` defers immediately to stay within Discord's 3-second acknowledgment window before uploading `<= 500_000`-byte images.
   * Total bundled image budget is capped at `<= 25_000_000` bytes (`<= 100` images) to keep git history and Docker builds bounded.
   * Docker JSON log rotation (`max-size: 10m`, `max-file: 3`) prevents unbounded disk growth.
 * **Rollout & Rollback:**
   * Initial repository cutover uses an orphan `main` branch and requires explicit user confirmation before `git push --force-with-lease origin main`.
-  * VM rollback uses `git revert <bad-sha>` (or `git checkout main` after any inspection so `git pull` never fails on detached `HEAD`), followed by `docker compose up -d --build` and re-running `sync_commands` if command definitions changed.
+  * Server rollback uses `git revert <bad-sha>` (or `git checkout main` after any inspection so `git pull` never fails on detached `HEAD`), followed by `docker compose up -d --build` and re-running `sync_commands` if command definitions changed.
 
 ## Risks & Mitigations
 
-* **Oracle Cloud Always Free Ampere A1 idle reclamation:** OCI reclaims Always Free Ampere A1 instances with sustained low CPU/memory/network utilization over a 7-day window. *Mitigation:* Upgrade the OCI account to Pay-As-You-Go while staying strictly within Always Free limits (exempting Always Free instances from idle reclamation), or migrate the identical Docker Compose stack to the GCP `e2-micro` backup.
-* **GCP `e2-micro` Always Free billing traps:** Selecting GCP's default Balanced Persistent Disk instead of Standard Persistent Disk, reserving a static IPv4 address, or exceeding 1 GB/month North America egress incurs charges. *Mitigation:* Provision **Standard** Persistent Disk (`<= 30 GB`), use an ephemeral external IP (outbound Gateway needs no static IP), and configure a \$1 Google Cloud billing alert.
+* **Home power or internet outage:** Self-hosting on a home Beelink server means the bot is offline during residential ISP or power interruptions. *Mitigation:* Enable `docker` on boot (`sudo systemctl enable --now docker`), configure AC power-loss auto-boot in the Beelink BIOS, rely on `restart: unless-stopped` and `discord.py`'s built-in exponential-backoff Gateway reconnection once connectivity returns, and optionally connect the Beelink and router to a small UPS.
+* **Stale Docker images and log accumulation on host disk:** Repeated on-host builds can accumulate dangling layers and logs over time. *Mitigation:* Enforce Docker JSON log rotation (`max-size: 10m`, `max-file: 3`) in `docker-compose.yml` and run `docker image prune -f` during deploys.
 * **Unbounded binary growth in git:** Committing many or large otter images permanently expands git history and container layers. *Mitigation:* Enforce per-file (`<= 500_000` bytes) and total (`<= 25_000_000` bytes, `<= 100` files) limits in `LocalOtterAssetStore` and `tests/test_bundled_assets.py`.
 * **Discord Gateway disconnects, rate limits, and malformed assets:** Prolonged network hiccups or corrupt asset files could break `/otter`. *Mitigation:* Rely on `discord.py`'s built-in exponential-backoff reconnection, keep command sync out-of-band from restarts, and validate all bundled assets and `assets/manifest.json` at startup and in tests before deploying.
 
 ## Future Improvements
 
-* **Gateway liveness watchdog & Docker `HEALTHCHECK` (Watchlist):** Revisit adding an active Gateway connectivity watchdog (e.g., exiting non-zero after sustained disconnects so `restart: unless-stopped` recovers wedged sessions) if unattended VM operation ever exhibits stuck WebSocket states that `discord.py`'s built-in reconnect does not resolve.
+* **Gateway liveness watchdog & Docker `HEALTHCHECK` (Watchlist):** Revisit adding an active Gateway connectivity watchdog (e.g., exiting non-zero after sustained disconnects so `restart: unless-stopped` recovers wedged sessions) if unattended server operation ever exhibits stuck WebSocket states that `discord.py`'s built-in reconnect does not resolve.
 * **Hive board game (`cogs/hive.py`):** Add two-player hex-grid game state stored in local SQLite on a persistent Docker volume, interactive move selection via `discord.ui.View`, and board image rendering via `Pillow`.
 * **Automated CI/CD:** Add GitHub Actions to run `ruff` and `pytest` on pull requests and optionally build/push multi-arch images (`amd64`/`arm64`) to GHCR.
 * **External image storage:** If the otter image library grows past 25 MB, replace `LocalOtterAssetStore` with an object-storage-backed store.
@@ -325,9 +330,9 @@ All files below form the repository created on an orphan `main` branch (erasing 
 
 ---
 
-### Phase 3: Containerization, Runbook & VM Deployment
+### Phase 3: Containerization, Runbook & Beelink Server Deployment
 
-*Goal:* Package the production image, document local and VM operations, verify locally against a Dev Discord Bot, and deploy to the cloud VM.
+*Goal:* Package the production image, document local and Beelink server operations, verify locally against a Dev Discord Bot, and deploy to the Beelink server.
 
 #### 16. `Dockerfile` (Create)
 
@@ -341,8 +346,8 @@ All files below form the repository created on an orphan `main` branch (erasing 
 
 #### 17. `docker-compose.yml` (Create)
 
-* **Type / Scope**: Container Runtime & VM Deployment Config
-* **Proposed Changes**: Single `otter-bot` service with `build: .`, `env_file: .env`, `init: true`, `restart: unless-stopped`, `logging: driver: json-file` (`max-size: "10m"`, `max-file: "3"`), and zero published ports.
+* **Type / Scope**: Container Runtime & Server Deployment Config
+* **Proposed Changes**: Single `otter-bot` service with `build: .`, `env_file: .env`, `init: true`, `restart: unless-stopped`, `read_only: true` (with a `noexec,nosuid` `/tmp` tmpfs), `cap_drop: [ALL]`, `security_opt: [no-new-privileges:true]`, `logging: driver: json-file` (`max-size: "10m"`, `max-file: "3"`), and zero published ports.
 
 #### 18. `README.md` (Create)
 
@@ -352,7 +357,7 @@ All files below form the repository created on an orphan `main` branch (erasing 
   * Local setup (`.env` from `.env.example`, `uv sync`, `ruff`, `pytest`).
   * Seeding, visually pruning, and syncing `assets/manifest.json` with `scripts/fetch_otters.py`.
   * Running `docker compose run --rm otter-bot python -m otter_bot.cli.sync_commands` and `docker compose up --build` locally against the Dev Discord Bot.
-  * Step-by-step manual deployment and rollback (`git revert` + `docker compose up -d --build`) for **Oracle Cloud Always Free VM** (primary, noting OCI Pay-As-You-Go idle-reclamation exemption and swap setup on `E2.1.Micro`) and **GCP `e2-micro` Always Free VM** (backup, noting Standard Persistent Disk, ephemeral IP, swap setup, and \$1 billing alert).
+  * Step-by-step manual deployment and rollback (`git revert` + `docker compose up -d --build`) for the self-hosted **Beelink Linux server** (noting `docker` systemd auto-start, BIOS AC power-loss recovery, and zero router port forwarding).
 
 ### Verification Plan
 
@@ -363,10 +368,10 @@ All files below form the repository created on an orphan `main` branch (erasing 
   * `uv run ruff format --check .` and `uv run ruff check .` pass with zero errors or warnings.
 * **Unit & Asset Tests:**
   * `uv run pytest --cov=otter_bot --cov-report=term-missing --cov-fail-under=85` passes all unit and bundled-asset validation tests with `>= 85%` line coverage across `src/otter_bot/`.
-* **Local & Cloud E2E Verification:**
+* **Local & Server E2E Verification:**
   * Run `docker compose run --rm otter-bot python -m otter_bot.cli.sync_commands` against the Dev Discord Bot / test server and verify `/otter` appears in the test server's slash-command list after sync completes.
   * Run `docker compose up --build` locally, invoke `/otter` multiple times in the test server, and confirm distinct otter images render with attribution footers and logs appear on `stdout`.
-  * Deploy to the Oracle Cloud Always Free VM (or GCP `e2-micro` backup) via `git pull` + `docker compose up -d --build`, run `docker compose run --rm otter-bot python -m otter_bot.cli.sync_commands` for the friends' server, and verify `/otter` delivers bundled otter images in the friends' server without errors.
+  * Deploy to the Beelink server via `git pull --ff-only` + `docker compose up -d --build`, run `docker compose run --rm otter-bot python -m otter_bot.cli.sync_commands` for the friends' server, and verify `/otter` delivers bundled otter images in the friends' server without errors.
 
 --------------------------------------------------------------------------------
 

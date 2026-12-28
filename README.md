@@ -19,7 +19,7 @@ Create **two** Discord applications in the [Discord Developer Portal](https://di
 1. Under **Bot**:
    - Disable **Public Bot** so only you can invite the bot.
    - Keep **Message Content Intent**, **Presence Intent**, and **Server Members Intent** disabled (`discord.Intents.default()` with `message_content = False`).
-   - Generate and copy the **Bot Token** into your local or VM `.env` file (never commit `.env`).
+   - Generate and copy the **Bot Token** into your local or Beelink server `.env` file (never commit `.env`).
 2. Under **OAuth2 -> URL Generator**:
    - Select scopes: `bot` and `applications.commands`.
    - Select bot permissions: **Send Messages**, **Embed Links**, and **Attach Files**.
@@ -94,36 +94,25 @@ Then curate visually before committing:
 
 ---
 
-## 5. Manual VM Deployment & Rollback
+## 5. Manual Beelink Server Deployment & Rollback
 
-The identical `Dockerfile` and `docker-compose.yml` run on any Docker-enabled Linux VM with zero inbound HTTP ports.
+The identical `Dockerfile` and `docker-compose.yml` run on a self-hosted **Beelink Linux server** (Ubuntu/Debian) with Docker Engine and the Docker Compose plugin installed. Because the bot uses an outbound-only Discord WebSocket Gateway, **no router port forwarding, public inbound HTTP ports, reverse proxy, or dynamic DNS setup is required**.
 
-### Option A — Primary: Oracle Cloud Always Free VM
+### Beelink Server Prerequisites
 
-- Provision an **Ubuntu Linux** Always Free VM: **Ampere A1 ARM** preferred (`VM.Standard.A1.Flex`), or **`VM.Standard.E2.1.Micro`** (AMD, 1 GB RAM) as fallback.
-- **Idle reclamation prevention:** Upgrade the OCI account to Pay-As-You-Go while staying strictly within Always Free resource limits (Pay-As-You-Go exempts Always Free Ampere instances from OCI's 7-day idle reclamation).
-- **Firewall:** Allow inbound SSH (`22/tcp`, key-only) only; do not open HTTP/HTTPS ports.
-- **Swap on 1 GB RAM fallback (`VM.Standard.E2.1.Micro`):** Add a 2 GB swap file before running on-host Docker builds:
+- **Docker Engine + Compose plugin** installed and enabled on boot so `restart: unless-stopped` brings the bot back automatically after reboots or power outages:
 
   ```bash
-  sudo fallocate -l 2G /swapfile
-  sudo chmod 600 /swapfile
-  sudo mkswap /swapfile
-  sudo swapon /swapfile
-  echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+  sudo systemctl enable --now docker
   ```
 
-### Option B — Backup: Google Cloud Compute Engine `e2-micro` Always Free
+- **Power-loss recovery (recommended):** Enable **Restore on AC Power Loss** (or **Auto Power On**) in the Beelink BIOS so the server boots automatically after a power outage.
+- **Network, firewall & SSH:** Keep SSH key-only on your local network (or via Tailscale/WireGuard for remote management) and never port-forward SSH (`22`) or HTTP/HTTPS on your router. Enable the host firewall (e.g. `ufw` default deny incoming, allow SSH from LAN/Tailscale only) and automatic OS security updates (`unattended-upgrades` on Ubuntu/Debian).
+- **Container hardening:** `docker-compose.yml` runs the container as non-root (`otter`) with zero published ports, a read-only root filesystem (`read_only: true` + `noexec,nosuid` `/tmp`), all Linux capabilities dropped (`cap_drop: [ALL]`), and `no-new-privileges:true`.
 
-- Create an `e2-micro` VM in `us-central1`, `us-west1`, or `us-east1` with:
-  - Up to **30 GB Standard Persistent Disk** (do not use Balanced/SSD, which are billed).
-  - **Ephemeral** external IP (do not reserve a static IPv4 address; outbound Gateway needs no static IP).
-  - A **2 GB swap file** (same commands as above) to handle `e2-micro`'s 1 GB RAM ceiling during `docker compose build`.
-  - A **$1 Google Cloud billing budget alert** to catch accidental out-of-tier usage or egress over 1 GB/month.
+### Initial Server Setup & Deploy Steps
 
-### Initial VM Setup & Deploy Steps
-
-On the VM (with Docker Engine + Docker Compose plugin installed):
+On the Beelink server:
 
 ```bash
 git clone <repo-url> ~/Otter_Botter
@@ -151,7 +140,7 @@ docker compose run --rm otter-bot python -m otter_bot.cli.sync_commands
 
 ### Rollback
 
-Revert the bad commit on `main` (always keep the VM on `main`, never detached `HEAD`, so future `git pull` runs stay clean):
+Revert the bad commit on `main` (always keep the server checkout on `main`, never detached `HEAD`, so future `git pull` runs stay clean):
 
 ```bash
 cd ~/Otter_Botter
