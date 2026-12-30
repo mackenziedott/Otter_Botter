@@ -1,7 +1,7 @@
 """Unit tests for OtterBot setup_hook and error handling."""
 
 import logging
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, call
 
 import discord
 import pytest
@@ -11,7 +11,7 @@ from otter_bot.bot import ERROR_REPLY_TEXT, OtterBot
 from otter_bot.config import Settings
 
 
-async def test_setup_hook_loads_otter_cog_and_copies_to_guild_without_sync(
+async def test_setup_hook_loads_cogs_and_copies_to_guild_without_sync(
     sample_settings: Settings,
 ) -> None:
     bot = OtterBot(sample_settings, asset_store=None)
@@ -21,7 +21,10 @@ async def test_setup_hook_loads_otter_cog_and_copies_to_guild_without_sync(
 
     await bot.setup_hook()
 
-    bot.load_extension.assert_awaited_once_with("otter_bot.cogs.otter")
+    assert bot.load_extension.await_args_list == [
+        call("otter_bot.cogs.otter"),
+        call("otter_bot.cogs.hive"),
+    ]
     bot.tree.copy_global_to.assert_called_once()
     called_guild = bot.tree.copy_global_to.call_args.kwargs["guild"]
     assert isinstance(called_guild, discord.Object)

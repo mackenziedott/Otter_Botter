@@ -9,6 +9,7 @@ from discord.ext import commands
 from otter_bot.assets import LocalOtterAssetStore
 from otter_bot.config import Settings
 from otter_bot.facts import LocalOtterFactStore
+from otter_bot.hive import HiveStore
 
 logger = logging.getLogger(__name__)
 
@@ -23,6 +24,7 @@ class OtterBot(commands.Bot):
         settings: Settings,
         asset_store: LocalOtterAssetStore | None = None,
         fact_store: LocalOtterFactStore | None = None,
+        hive_store: HiveStore | None = None,
     ) -> None:
         intents = discord.Intents.default()
         intents.message_content = False
@@ -34,11 +36,13 @@ class OtterBot(commands.Bot):
         self.settings = settings
         self.asset_store = asset_store
         self.fact_store = fact_store
+        self.hive_store = hive_store
         self.tree.on_error = self.on_app_command_error
 
     async def setup_hook(self) -> None:
         """Load Cog extensions and bind commands to the target guild in memory."""
         await self.load_extension("otter_bot.cogs.otter")
+        await self.load_extension("otter_bot.cogs.hive")
         guild = discord.Object(id=self.settings.discord_guild_id)
         self.tree.copy_global_to(guild=guild)
 

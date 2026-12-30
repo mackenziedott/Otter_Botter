@@ -7,6 +7,7 @@ import pytest
 from otter_bot.config import (
     DEFAULT_ASSETS_DIR,
     DEFAULT_FACTS_PATH,
+    DEFAULT_HIVE_DB_PATH,
     DEFAULT_MANIFEST_PATH,
     Settings,
 )
@@ -25,6 +26,7 @@ def test_from_env_parses_defaults_and_strips_whitespace() -> None:
     assert settings.assets_dir == DEFAULT_ASSETS_DIR
     assert settings.manifest_path == DEFAULT_MANIFEST_PATH
     assert settings.facts_path == DEFAULT_FACTS_PATH
+    assert settings.hive_db_path == DEFAULT_HIVE_DB_PATH
 
 
 def test_from_env_allows_optional_path_overrides() -> None:
@@ -35,12 +37,14 @@ def test_from_env_allows_optional_path_overrides() -> None:
             "ASSETS_DIR": "custom/otters",
             "MANIFEST_PATH": "custom/manifest.json",
             "FACTS_PATH": "custom/facts.json",
+            "HIVE_DB_PATH": "custom/hive.db",
         }
     )
 
     assert settings.assets_dir == Path("custom/otters")
     assert settings.manifest_path == Path("custom/manifest.json")
     assert settings.facts_path == Path("custom/facts.json")
+    assert settings.hive_db_path == Path("custom/hive.db")
 
 
 def test_from_env_aggregates_all_missing_variables() -> None:

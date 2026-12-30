@@ -3,6 +3,10 @@
 .env.*
 .env.py
 .venv/
+data/
+*.db
+*.db-wal
+*.db-shm
 tests/
 docs/
 scripts/

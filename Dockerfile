@@ -12,7 +12,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev --no-install-project
 
-RUN groupadd --system otter && useradd --system --gid otter --home /app otter
+RUN groupadd --system otter && useradd --system --gid otter --home /app otter \
+    && mkdir -p /data && chown otter:otter /data
 
 COPY --chown=otter:otter src/ src/
 COPY --chown=otter:otter assets/ assets/
