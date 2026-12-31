@@ -1,11 +1,12 @@
 # Otter Bot
 
-Discord bot for a private friends' server, built with Python 3.14, `uv`, and `discord.py` (`>= 2.6`) over an outbound WebSocket Gateway (zero inbound HTTP ports). Implements `/otter` (curated bundled otter photos), `/otterfacts` (100 random facts covering all 13 living otter species), and `/hive` (turn-based Base Hive board game with rendered PNG boards, dedicated game threads, persistent UI buttons, slash-command autocomplete, SQLite persistence, stats, and UHP export).
+Discord bot for a private friends' server, built with Python 3.14, `uv`, and `discord.py` (`>= 2.6`) over an outbound WebSocket Gateway (zero inbound HTTP ports). Implements `/otter` (curated bundled otter photos), `/otterfacts` (100 random facts covering all 13 living otter species), `/hive` (turn-based Base Hive board game with rendered PNG boards, dedicated game threads, persistent UI buttons, slash-command autocomplete, SQLite persistence, stats, and UHP export), and `/request` (feature request submissions and admin triage stored in SQLite).
 
 ## Architecture Overview
 
-- **Bot & config (`src/otter_bot/`):** `config.py` validates `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, and optional asset/database paths (`ASSETS_DIR`, `MANIFEST_PATH`, `FACTS_PATH`, `HIVE_DB_PATH`) from OS environment variables; `bot.py` registers `OtterCog` and `HiveCog` and copies global commands into the target guild tree at startup without auto-syncing.
+- **Bot & config (`src/otter_bot/`):** `config.py` validates `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, and optional asset/database paths (`ASSETS_DIR`, `MANIFEST_PATH`, `FACTS_PATH`, `HIVE_DB_PATH`) from OS environment variables; `bot.py` registers `OtterCog`, `HiveCog`, and `RequestCog` and copies global commands into the target guild tree at startup without auto-syncing.
 - **Slash commands (`src/otter_bot/cogs/otter.py`):** `/otter` defers immediately, picks an image without immediate back-to-back repeats via `LocalOtterAssetStore`, and posts it as an embed attachment with license attribution when present; `/otterfacts` picks a non-repeating fact via `LocalOtterFactStore` and posts it as an embed with species metadata.
+- **Feature requests (`src/otter_bot/requests.py`, `src/otter_bot/cogs/requests.py`):** `/request` `GroupCog` (`add` via inline args or modal, `list`, `view`, plus `Manage Server`-gated `status` and `delete`) backed by a `feature_requests` table in the same SQLite database (`HIVE_DB_PATH`).
 - **Hive game (`src/otter_bot/hive/`, `src/otter_bot/cogs/hive/`):** Pure Base Hive engine (Red Blob Games axial `(q, r)` internally, `I9`-centered `odd-r` labels, UHP relative notation export), Pillow 2×-supersampled PNG board renderer (using Pillow's built-in scalable font), SQLite persistence (`WAL`, `foreign_keys=ON`) stored on a Docker named volume (`hive-data:/data`), and a `/hive` `GroupCog` (`new`, `move`, `board`, `stats`, `export`, `games`) with persistent `DynamicItem` buttons.
 - **Guild sync CLI (`src/otter_bot/cli/sync_commands.py`):** Explicit REST-only command registration decoupled from container restarts.
 - **Bundled assets (`assets/otters/`, `assets/manifest.json`, `assets/otter_facts.json`):** Validated at startup and in tests (`<= 100` image files, `<= 500_000` bytes each, `<= 25_000_000` bytes total, ASCII attachment-safe filenames, and 100 unique otter facts covering all 13 living otter species).
@@ -74,7 +75,7 @@ Then curate visually before committing:
 
 ## 4. Local Container Verification & Slash-Command Sync
 
-1. Ensure `.env` exists (created from `.env.example` above — `docker compose` validates `env_file: .env` even during `build`), then build and sync `/otter`, `/otterfacts`, and `/hive` to your test server (no Gateway WebSocket opened; use `docker build -t otter-bot:local .` if building without `.env`):
+1. Ensure `.env` exists (created from `.env.example` above — `docker compose` validates `env_file: .env` even during `build`), then build and sync `/otter`, `/otterfacts`, `/hive`, and `/request` to your test server (no Gateway WebSocket opened; use `docker build -t otter-bot:local .` if building without `.env`):
 
    ```bash
    docker compose build
@@ -109,7 +110,7 @@ The identical `Dockerfile` and `docker-compose.yml` run on a self-hosted **Beeli
 
 - **Power-loss recovery (recommended):** Enable **Restore on AC Power Loss** (or **Auto Power On**) in the Beelink BIOS so the server boots automatically after a power outage.
 - **Network, firewall & SSH:** Keep SSH key-only on your local network (or via Tailscale/WireGuard for remote management) and never port-forward SSH (`22`) or HTTP/HTTPS on your router. Enable the host firewall (e.g. `ufw` default deny incoming, allow SSH from LAN/Tailscale only) and automatic OS security updates (`unattended-upgrades` on Ubuntu/Debian).
-- **Container hardening:** `docker-compose.yml` runs the container as non-root (`otter`) with zero published ports, a read-only root filesystem (`read_only: true` + `noexec,nosuid` `/tmp`), a single writable named volume (`hive-data:/data`) for the Hive SQLite database (`HIVE_DB_PATH=/data/otter_bot.db`), all Linux capabilities dropped (`cap_drop: [ALL]`), and `no-new-privileges:true`.
+- **Container hardening:** `docker-compose.yml` runs the container as non-root (`otter`) with zero published ports, a read-only root filesystem (`read_only: true` + `noexec,nosuid` `/tmp`), a single writable named volume (`hive-data:/data`) for the SQLite database (`HIVE_DB_PATH=/data/otter_bot.db`, storing Hive games and feature requests), all Linux capabilities dropped (`cap_drop: [ALL]`), and `no-new-privileges:true`.
 
 ### Initial Server Setup & Deploy Steps
 

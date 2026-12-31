@@ -24,6 +24,7 @@ async def test_setup_hook_loads_cogs_and_copies_to_guild_without_sync(
     assert bot.load_extension.await_args_list == [
         call("otter_bot.cogs.otter"),
         call("otter_bot.cogs.hive"),
+        call("otter_bot.cogs.requests"),
     ]
     bot.tree.copy_global_to.assert_called_once()
     called_guild = bot.tree.copy_global_to.call_args.kwargs["guild"]

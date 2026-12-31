@@ -7,6 +7,7 @@ from otter_bot.bot import OtterBot
 from otter_bot.config import Settings
 from otter_bot.facts import LocalOtterFactStore
 from otter_bot.hive import HiveStore
+from otter_bot.requests import FeatureRequestStore
 
 
 def main() -> None:
@@ -19,11 +20,13 @@ def main() -> None:
     )
     fact_store = LocalOtterFactStore(settings.facts_path)
     hive_store = HiveStore(settings.hive_db_path)
+    request_store = FeatureRequestStore(settings.hive_db_path)
     bot = OtterBot(
         settings,
         asset_store=asset_store,
         fact_store=fact_store,
         hive_store=hive_store,
+        request_store=request_store,
     )
     bot.run(settings.discord_bot_token, log_handler=None)
 
