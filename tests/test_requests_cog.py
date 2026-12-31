@@ -205,13 +205,12 @@ async def test_guild_guard_long_list_truncation_and_setup_hook(
     assert embed.footer.text is not None
     assert f"Showing {len(rendered_lines)} of 40" in embed.footer.text
 
-    # Real setup_hook registers /request alongside /otter and /hive in the guild tree,
+    # Real setup_hook registers /request alongside /otter and /hive globally,
     # and serializes cleanly via to_dict().
     await bot.setup_hook()
-    guild = discord.Object(id=sample_settings.discord_guild_id)
-    cmd_names = {cmd.name for cmd in bot.tree.get_commands(guild=guild)}
+    cmd_names = {cmd.name for cmd in bot.tree.get_commands()}
     assert {"otter", "hive", "request"} <= cmd_names
-    request_cmd = bot.tree.get_command("request", guild=guild)
+    request_cmd = bot.tree.get_command("request")
     assert request_cmd is not None
     payload = request_cmd.to_dict(bot.tree)
     sub_names = {opt["name"] for opt in payload["options"]}

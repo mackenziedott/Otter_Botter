@@ -13,27 +13,22 @@ from otter_bot.config import (
 )
 
 
-def test_from_env_parses_defaults_and_strips_whitespace() -> None:
-    settings = Settings.from_env(
-        {
-            "DISCORD_BOT_TOKEN": "  secret-token-123  ",
-            "DISCORD_GUILD_ID": " 424242 ",
-        }
-    )
+def test_from_env_parses_defaults_and_optional_guild_id() -> None:
+    settings = Settings.from_env({"DISCORD_BOT_TOKEN": "  secret-token-123  "})
 
     assert settings.discord_bot_token == "secret-token-123"
-    assert settings.discord_guild_id == 424242
+    assert settings.discord_guild_id is None
     assert settings.assets_dir == DEFAULT_ASSETS_DIR
     assert settings.manifest_path == DEFAULT_MANIFEST_PATH
     assert settings.facts_path == DEFAULT_FACTS_PATH
     assert settings.hive_db_path == DEFAULT_HIVE_DB_PATH
 
 
-def test_from_env_allows_optional_path_overrides() -> None:
+def test_from_env_allows_optional_guild_id_and_path_overrides() -> None:
     settings = Settings.from_env(
         {
             "DISCORD_BOT_TOKEN": "tok",
-            "DISCORD_GUILD_ID": "99",
+            "DISCORD_GUILD_ID": " 99 ",
             "ASSETS_DIR": "custom/otters",
             "MANIFEST_PATH": "custom/manifest.json",
             "FACTS_PATH": "custom/facts.json",
@@ -41,18 +36,16 @@ def test_from_env_allows_optional_path_overrides() -> None:
         }
     )
 
+    assert settings.discord_guild_id == 99
     assert settings.assets_dir == Path("custom/otters")
     assert settings.manifest_path == Path("custom/manifest.json")
     assert settings.facts_path == Path("custom/facts.json")
     assert settings.hive_db_path == Path("custom/hive.db")
 
 
-def test_from_env_aggregates_all_missing_variables() -> None:
-    with pytest.raises(ValueError, match="DISCORD_BOT_TOKEN") as exc_info:
+def test_from_env_requires_bot_token() -> None:
+    with pytest.raises(ValueError, match="DISCORD_BOT_TOKEN"):
         Settings.from_env({})
-
-    message = str(exc_info.value)
-    assert "DISCORD_GUILD_ID" in message
 
 
 @pytest.mark.parametrize("bad_guild_id", ["abc", "0", "-5"])
@@ -66,5 +59,4 @@ def test_from_env_rejects_invalid_guild_id_without_leaking_token(bad_guild_id: s
             }
         )
 
-    message = str(exc_info.value)
-    assert secret_token not in message
+    assert secret_token not in str(exc_info.value)

@@ -18,7 +18,7 @@ ERROR_REPLY_TEXT = "Could not complete that otter command right now. Please try 
 
 
 class OtterBot(commands.Bot):
-    """Discord bot managing Cog extensions and guild-scoped application commands."""
+    """Discord bot managing Cog extensions and global multi-server application commands."""
 
     def __init__(
         self,
@@ -43,21 +43,19 @@ class OtterBot(commands.Bot):
         self.tree.on_error = self.on_app_command_error
 
     async def setup_hook(self) -> None:
-        """Load Cog extensions and bind commands to the target guild in memory."""
+        """Load Cog extensions with global application commands (no auto-sync)."""
         await self.load_extension("otter_bot.cogs.otter")
         await self.load_extension("otter_bot.cogs.hive")
         await self.load_extension("otter_bot.cogs.requests")
-        guild = discord.Object(id=self.settings.discord_guild_id)
-        self.tree.copy_global_to(guild=guild)
 
     async def on_ready(self) -> None:
         """Log connection readiness."""
         asset_count = self.asset_store.count() if self.asset_store is not None else 0
         fact_count = self.fact_store.count() if self.fact_store is not None else 0
         logger.info(
-            "Connected as %s (guild_id=%s, bundled_otters=%d, bundled_facts=%d)",
+            "Connected as %s (guilds=%d, bundled_otters=%d, bundled_facts=%d)",
             self.user,
-            self.settings.discord_guild_id,
+            len(self.guilds),
             asset_count,
             fact_count,
         )

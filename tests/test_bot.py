@@ -11,7 +11,7 @@ from otter_bot.bot import ERROR_REPLY_TEXT, OtterBot
 from otter_bot.config import Settings
 
 
-async def test_setup_hook_loads_cogs_and_copies_to_guild_without_sync(
+async def test_setup_hook_loads_cogs_globally_without_sync(
     sample_settings: Settings,
 ) -> None:
     bot = OtterBot(sample_settings, asset_store=None)
@@ -26,10 +26,7 @@ async def test_setup_hook_loads_cogs_and_copies_to_guild_without_sync(
         call("otter_bot.cogs.hive"),
         call("otter_bot.cogs.requests"),
     ]
-    bot.tree.copy_global_to.assert_called_once()
-    called_guild = bot.tree.copy_global_to.call_args.kwargs["guild"]
-    assert isinstance(called_guild, discord.Object)
-    assert called_guild.id == sample_settings.discord_guild_id
+    bot.tree.copy_global_to.assert_not_called()
     bot.tree.sync.assert_not_awaited()
     assert bot.intents.message_content is False
 

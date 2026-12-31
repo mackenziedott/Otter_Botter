@@ -4,11 +4,11 @@ Discord bot for a private friends' server, built with Python 3.14, `uv`, and `di
 
 ## Architecture Overview
 
-- **Bot & config (`src/otter_bot/`):** `config.py` validates `DISCORD_BOT_TOKEN`, `DISCORD_GUILD_ID`, and optional asset/database paths (`ASSETS_DIR`, `MANIFEST_PATH`, `FACTS_PATH`, `HIVE_DB_PATH`) from OS environment variables; `bot.py` registers `OtterCog`, `HiveCog`, and `RequestCog` and copies global commands into the target guild tree at startup without auto-syncing.
+- **Bot & config (`src/otter_bot/`):** `config.py` validates `DISCORD_BOT_TOKEN` and optional `DISCORD_GUILD_ID` / asset / database paths (`ASSETS_DIR`, `MANIFEST_PATH`, `FACTS_PATH`, `HIVE_DB_PATH`) from OS environment variables; `bot.py` registers `OtterCog`, `HiveCog`, and `RequestCog` globally (multi-server ready) without auto-syncing at startup.
 - **Slash commands (`src/otter_bot/cogs/otter.py`):** `/otter` defers immediately, picks an image without immediate back-to-back repeats via `LocalOtterAssetStore`, and posts it as an embed attachment with license attribution when present; `/otterfacts` picks a non-repeating fact via `LocalOtterFactStore` and posts it as an embed with species metadata.
 - **Feature requests (`src/otter_bot/requests.py`, `src/otter_bot/cogs/requests.py`):** `/request` `GroupCog` (`add` via inline args or modal, `list`, `view`, plus `Manage Server`-gated `status` and `delete`) backed by a `feature_requests` table in the same SQLite database (`HIVE_DB_PATH`).
 - **Hive game (`src/otter_bot/hive/`, `src/otter_bot/cogs/hive/`):** Pure Base Hive engine (Red Blob Games axial `(q, r)` internally, `I9`-centered `odd-r` labels, UHP relative notation export), Pillow 2×-supersampled PNG board renderer (using Pillow's built-in scalable font), SQLite persistence (`WAL`, `foreign_keys=ON`) stored on a Docker named volume (`hive-data:/data`), and a `/hive` `GroupCog` (`new`, `move`, `board`, `stats`, `export`, `games`) with persistent `DynamicItem` buttons.
-- **Guild sync CLI (`src/otter_bot/cli/sync_commands.py`):** Explicit REST-only command registration decoupled from container restarts.
+- **Command sync CLI (`src/otter_bot/cli/sync_commands.py`):** Explicit REST-only command registration decoupled from container restarts (global sync by default for multi-server support, clearing legacy guild-scoped commands if `DISCORD_GUILD_ID` is set; `--guild-only` for fast single-server dev iteration).
 - **Bundled assets (`assets/otters/`, `assets/manifest.json`, `assets/otter_facts.json`):** Validated at startup and in tests (`<= 100` image files, `<= 500_000` bytes each, `<= 25_000_000` bytes total, ASCII attachment-safe filenames, and 100 unique otter facts covering all 13 living otter species).
 - **Dev asset fetcher (`scripts/fetch_otters.py`, `scripts/rejected_otters.json`):** Excluded from the Docker image via `.dockerignore`.
 
@@ -19,14 +19,14 @@ Discord bot for a private friends' server, built with Python 3.14, `uv`, and `di
 Create **two** Discord applications in the [Discord Developer Portal](https://discord.com/developers/applications) — one **Dev** bot for local testing (in a private test server) and one **Prod** bot for the friends' server:
 
 1. Under **Bot**:
-   - Disable **Public Bot** so only you can invite the bot.
+   - Disable **Public Bot** if only you should be able to invite the bot, or enable **Public Bot** so friends can invite it to their servers using your OAuth2 URL.
    - Keep **Message Content Intent**, **Presence Intent**, and **Server Members Intent** disabled (`discord.Intents.default()` with `message_content = False`).
    - Generate and copy the **Bot Token** into your local or Beelink server `.env` file (never commit `.env`).
 2. Under **OAuth2 -> URL Generator**:
    - Select scopes: `bot` and `applications.commands`.
    - Select bot permissions: **Send Messages**, **Embed Links**, **Attach Files**, **Create Public Threads**, **Send Messages in Threads**, and **Manage Messages** (used to pin the live-updating Hive board message; pinning degrades gracefully if omitted).
-   - Open the generated URL to invite the bot to the target server.
-3. Enable **Developer Mode** in Discord client settings, right-click the target server icon, and copy the server ID into `DISCORD_GUILD_ID`.
+   - Open (or share) the generated URL to invite the bot to each target server.
+3. *(Optional)* Enable **Developer Mode** in Discord client settings, right-click a dev test server icon, and copy the server ID into `DISCORD_GUILD_ID` if using `--guild-only` sync (or to clear legacy guild-scoped commands during migration to global sync).
 
 ---
 
@@ -34,7 +34,7 @@ Create **two** Discord applications in the [Discord Developer Portal](https://di
 
 ```bash
 cp .env.example .env
-# Edit .env with your Dev Bot DISCORD_BOT_TOKEN and test server DISCORD_GUILD_ID
+# Edit .env with your Dev Bot DISCORD_BOT_TOKEN (DISCORD_GUILD_ID is optional)
 ```
 
 Install dependencies and run all checks with `uv`:
@@ -75,11 +75,13 @@ Then curate visually before committing:
 
 ## 4. Local Container Verification & Slash-Command Sync
 
-1. Ensure `.env` exists (created from `.env.example` above — `docker compose` validates `env_file: .env` even during `build`), then build and sync `/otter`, `/otterfacts`, `/hive`, and `/request` to your test server (no Gateway WebSocket opened; use `docker build -t otter-bot:local .` if building without `.env`):
+1. Ensure `.env` exists (created from `.env.example` above — `docker compose` validates `env_file: .env` even during `build`), then build and sync `/otter`, `/otterfacts`, `/hive`, and `/request` globally (no Gateway WebSocket opened; pass `--guild-only` to target only `DISCORD_GUILD_ID` during dev testing; use `docker build -t otter-bot:local .` if building without `.env`):
 
    ```bash
    docker compose build
    docker compose run --rm otter-bot python -m otter_bot.cli.sync_commands
+   # Or for fast dev-server-only sync:
+   # docker compose run --rm otter-bot python -m otter_bot.cli.sync_commands --guild-only
    ```
 
 2. Start the bot locally against the Dev Bot token and test `/otter` in Discord:
@@ -120,7 +122,7 @@ On the Beelink server:
 git clone <repo-url> ~/Otter_Botter
 cd ~/Otter_Botter
 cp .env.example .env
-# Edit .env with the Prod Bot token and friends' server guild ID
+# Edit .env with the Prod Bot token (DISCORD_GUILD_ID is optional; set once to clear legacy guild commands)
 chmod 600 .env
 
 docker compose up -d --build

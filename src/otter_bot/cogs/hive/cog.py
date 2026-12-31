@@ -383,9 +383,7 @@ class HiveCog(
         else:
             game = None
 
-        if game is None or (
-            interaction.guild_id is not None and game.guild_id != interaction.guild_id
-        ):
+        if interaction.guild_id is None or game is None or game.guild_id != interaction.guild_id:
             await self._reply_ephemeral(
                 interaction,
                 "Could not find that Hive game. Specify `game_id` or run inside a game thread.",

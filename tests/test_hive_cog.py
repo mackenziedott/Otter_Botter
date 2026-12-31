@@ -570,9 +570,8 @@ async def test_new_in_thread_rejected_and_start_failure_recovers(
     await cog.handle_open_resign_confirm(stranger_ix, g2.id)
     assert stranger_ix.response.send_message.await_count == 2
 
-    # Real setup_hook registers /hive in guild tree.
+    # Real setup_hook registers /hive globally.
     await bot.setup_hook()
-    guild = discord.Object(id=sample_settings.discord_guild_id)
-    cmd_names = {cmd.name for cmd in bot.tree.get_commands(guild=guild)}
+    cmd_names = {cmd.name for cmd in bot.tree.get_commands()}
     assert "hive" in cmd_names
     assert "otter" in cmd_names

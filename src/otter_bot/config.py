@@ -16,7 +16,7 @@ class Settings:
     """Validated runtime settings loaded from environment variables."""
 
     discord_bot_token: str
-    discord_guild_id: int
+    discord_guild_id: int | None = None
     assets_dir: Path = DEFAULT_ASSETS_DIR
     manifest_path: Path = DEFAULT_MANIFEST_PATH
     facts_path: Path = DEFAULT_FACTS_PATH
@@ -38,9 +38,7 @@ class Settings:
 
         raw_guild_id = env.get("DISCORD_GUILD_ID", "").strip()
         guild_id: int | None = None
-        if not raw_guild_id:
-            errors.append("DISCORD_GUILD_ID (missing or empty)")
-        else:
+        if raw_guild_id:
             try:
                 parsed_guild_id = int(raw_guild_id)
                 if parsed_guild_id <= 0:
@@ -65,7 +63,6 @@ class Settings:
         raw_hive_db_path = env.get("HIVE_DB_PATH", "").strip()
         hive_db_path = Path(raw_hive_db_path) if raw_hive_db_path else DEFAULT_HIVE_DB_PATH
 
-        assert guild_id is not None
         return cls(
             discord_bot_token=raw_token,
             discord_guild_id=guild_id,
